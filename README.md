@@ -1,4 +1,4 @@
-# ArchMind AI — Chatbot de Análisis Arquitectónico (MVP)
+# ArchMind AI — Chatbot de Análisis Arquitectónico
 
 ## 1. Definición del producto
 
