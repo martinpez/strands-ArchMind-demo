@@ -1,0 +1,216 @@
+<div class="flex h-screen flex-col overflow-hidden bg-[#0b0b0a] text-[#e8e6e1]">
+  <!-- Header -->
+  <header class="flex shrink-0 items-center justify-between border-b border-[#26261f] px-5 py-3">
+    <div class="flex items-baseline gap-3">
+      <h1 class="font-display text-2xl leading-none">ArchMind AI</h1>
+      <p class="text-xs text-[#8a877f]">consola local de MCPs y modelos</p>
+    </div>
+    <div class="flex items-center gap-2 rounded-full border border-[#2c2c26] px-3 py-1 font-mono-ui text-xs text-[#b8b4a8]">
+      <span
+        class="h-1.5 w-1.5 rounded-full"
+        [class]="llmConnected ? 'bg-emerald-400' : 'bg-rose-500'"
+      ></span>
+      LM Studio · {{ mcpStatus?.llm?.model ?? 'modelo no detectado' }}
+    </div>
+  </header>
+
+  <div class="flex min-h-0 flex-1">
+    <!-- Sidebar: Herramientas MCP -->
+    <aside class="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-[#26261f] p-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-lg">Herramientas MCP</h2>
+        <button
+          (click)="loadMcpStatus()"
+          class="rounded px-1.5 py-0.5 text-sm text-[#8a877f] transition hover:bg-[#1a1a15] hover:text-[#e8e6e1]"
+          title="Actualizar estado"
+        >
+          ⟳
+        </button>
+      </div>
+
+      <div class="mt-3 space-y-3">
+        @for (srv of mcpServers; track srv.name) {
+          <div class="rounded-lg border border-[#2a2a24] bg-[#12120f] p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-2">
+                <span
+                  class="h-1.5 w-1.5 shrink-0 rounded-full"
+                  [class]="srv.connected ? 'bg-emerald-400' : 'bg-rose-500'"
+                ></span>
+                <span class="truncate font-mono-ui text-sm">{{ srv.name }}</span>
+              </div>
+              <span
+                class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] tracking-wide"
+                [class]="srv.connected
+                  ? 'border-emerald-500/30 text-emerald-300'
+                  : 'border-rose-500/30 text-rose-300'"
+              >
+                {{ srv.connected ? 'conectado' : 'sin conexión' }}
+              </span>
+            </div>
+
+            <p class="mt-1 font-mono-ui text-[11px] text-[#8a877f]">
+              {{ srv.transport }} · {{ srv.tools.length }} herramientas
+            </p>
+            <p class="mt-1 text-[11px] leading-relaxed text-[#6f6c64]">{{ srv.description }}</p>
+
+            @if (srv.tools.length > 0) {
+              <div class="mt-2 flex flex-wrap gap-1">
+                @for (t of srv.tools; track t) {
+                  <span class="rounded border border-[#2a2a24] px-1.5 py-0.5 font-mono-ui text-[10px] text-[#9a978d]">
+                    {{ t }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (!mcpStatus) {
+          <p class="text-xs text-[#6f6c64]">No se pudo obtener el estado. ¿Backend corriendo en :3000?</p>
+        }
+      </div>
+
+      <p class="mt-auto border-t border-[#26261f] pt-3 text-[11px] leading-relaxed text-[#6f6c64]">
+        Los servidores locales se inician bajo demanda al usarlos. El estado se comprueba contra el
+        backend en cada actualización.
+      </p>
+    </aside>
+
+    <!-- Conversación -->
+    <main class="grid-bg flex min-w-0 flex-1 flex-col">
+      <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-6">
+        <div #chatScroll class="min-h-0 flex-1 overflow-y-auto py-8 pr-2">
+          <!-- Estado inicial -->
+          @if (chatMessages.length === 0 && !chatBusy) {
+            <h2 class="font-display text-4xl leading-tight md:text-5xl">Pregunta sin ceremonia</h2>
+            <p class="mt-3 max-w-xl text-sm leading-relaxed text-[#8a877f]">
+              Puedo recomendar stacks, comparar librerías, revisar una URL o analizar un proyecto local.
+              Pega la ruta de un proyecto y pide su análisis: verás qué agente trabaja y qué herramientas usa.
+              Cuando use una herramienta, la traza queda bajo cada respuesta.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-2">
+              @for (s of suggestions; track s) {
+                <button
+                  (click)="useSuggestion(s)"
+                  class="rounded-full border border-[#2a2a24] px-3.5 py-1.5 text-xs text-[#b8b4a8] transition hover:border-[#e0a33e]/40 hover:text-[#e8e6e1]"
+                >
+                  {{ s }}
+                </button>
+              }
+            </div>
+          }
+
+          <!-- Mensajes -->
+          <div class="space-y-5">
+            @for (m of chatMessages; track $index) {
+              @if (m.role === 'user') {
+                <div class="flex justify-end">
+                  <div class="max-w-[85%] rounded-xl border border-[#2a2a24] bg-[#161611] px-4 py-2.5 text-sm leading-relaxed">
+                    {{ m.content }}
+                  </div>
+                </div>
+              } @else {
+                <div class="max-w-[92%]">
+                  <div class="flex items-center gap-2 font-mono-ui text-[11px] text-[#8a877f]">
+                    <span class="h-1.5 w-1.5 rounded-full bg-[#e0a33e]"></span>
+                    asesor
+                  </div>
+                  <div class="md mt-1.5 text-sm text-[#d8d5cd]" [innerHTML]="m.content | markdown"></div>
+
+                  @if (m.report) {
+                    <details class="mt-3 rounded-lg border border-[#202018] bg-[#0f0f0c] px-3 py-2">
+                      <summary class="cursor-pointer font-mono-ui text-[11px] text-[#8a877f] hover:text-[#b8b4a8]">
+                        Informe por agente
+                      </summary>
+                      <div class="mt-2 space-y-2">
+                        <details class="rounded-lg bg-[#0b0b0a] p-3">
+                          <summary class="cursor-pointer text-sm text-[#b8b4a8]">🔍 Descubrimiento</summary>
+                          <div class="md mt-2 text-sm text-[#b8b4a8]" [innerHTML]="m.report.discovery | markdown"></div>
+                        </details>
+                        <details class="rounded-lg bg-[#0b0b0a] p-3">
+                          <summary class="cursor-pointer text-sm text-[#b8b4a8]">🏗️ Arquitectura</summary>
+                          <div class="md mt-2 text-sm text-[#b8b4a8]" [innerHTML]="m.report.architecture | markdown"></div>
+                        </details>
+                        <details class="rounded-lg bg-[#0b0b0a] p-3">
+                          <summary class="cursor-pointer text-sm text-[#b8b4a8]">⚠️ Calidad y riesgos</summary>
+                          <div class="md mt-2 text-sm text-[#b8b4a8]" [innerHTML]="m.report.quality | markdown"></div>
+                        </details>
+                        <details class="rounded-lg bg-[#0b0b0a] p-3">
+                          <summary class="cursor-pointer text-sm text-[#b8b4a8]">☁️ Cloud Advisor (AWS)</summary>
+                          <div class="md mt-2 text-sm text-[#b8b4a8]" [innerHTML]="m.report.cloudAdvisor | markdown"></div>
+                        </details>
+                      </div>
+                    </details>
+                  }
+
+                  @if (m.reportId) {
+                    <button
+                      (click)="onExport(m.reportId!)"
+                      class="mt-2 rounded border border-[#2a2a24] px-2.5 py-1 font-mono-ui text-xs text-[#b8b4a8] transition hover:border-[#e0a33e]/40 hover:text-[#e8e6e1]"
+                    >
+                      ⬇️ Descargar informe .md
+                    </button>
+                  }
+
+                  @if (m.trace && m.trace.length > 0) {
+                    <details class="mt-2 rounded-lg border border-[#202018] bg-[#0f0f0c] px-3 py-2">
+                      <summary class="cursor-pointer font-mono-ui text-[11px] text-[#8a877f] hover:text-[#b8b4a8]">
+                        {{ m.trace.length }} herramienta(s) usada(s)
+                      </summary>
+                      <div class="mt-2">
+                        <app-trace [items]="m.trace" />
+                      </div>
+                    </details>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <!-- Panel en vivo: agente activo y herramientas en uso -->
+          @if (chatBusy) {
+            <div class="mt-5 rounded-lg border border-[#2a2a24] bg-[#12120f] p-3">
+              <div class="flex items-center gap-2 font-mono-ui text-[11px]">
+                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e0a33e]"></span>
+                <span class="text-[#6f6c64]">agente activo</span>
+                <span class="text-[#e0a33e]">{{ activeAgent || 'Asesor' }}</span>
+                <span class="min-w-0 truncate text-[#8a877f]">· {{ statusMessage || 'razonando…' }}</span>
+              </div>
+              @if (liveTrace.length > 0) {
+                <div class="mt-3 border-t border-[#202018] pt-3">
+                  <app-trace [items]="liveTrace" />
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Input -->
+        <div class="shrink-0 pb-5">
+          <div class="flex items-end gap-2 rounded-xl border border-[#2a2a24] bg-[#12120f] p-2 focus-within:border-[#e0a33e]/50">
+            <textarea
+              #chatInputEl
+              [(ngModel)]="chatInput"
+              (keydown.enter)="onEnter($event)"
+              rows="1"
+              placeholder="Pregunta algo, pega una URL o la ruta de un proyecto para analizarlo..."
+              class="max-h-40 min-h-[38px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#e8e6e1] placeholder-[#6f6c64] focus:outline-none"
+            ></textarea>
+            <button
+              (click)="sendChat()"
+              [disabled]="chatBusy || !chatInput.trim()"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e0a33e] text-black transition hover:bg-[#f0b64e] disabled:cursor-not-allowed disabled:opacity-30"
+              title="Enviar"
+            >
+              →
+            </button>
+          </div>
+          <p class="mt-2 text-right font-mono-ui text-[11px] text-[#6f6c64]">
+            Enter envía · Shift + Enter salto de línea
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>

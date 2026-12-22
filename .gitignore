@@ -1,0 +1,4 @@
+# Secretos locales: claves de API y configuración del entorno
+.env
+**/.env
+!**/.env.example

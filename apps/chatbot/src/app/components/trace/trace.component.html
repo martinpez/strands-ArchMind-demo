@@ -1,0 +1,12 @@
+<div class="space-y-1.5 font-mono-ui text-xs">
+  @for (t of items(); track $index) {
+    <div class="flex items-start gap-2">
+      <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full" [class]="dotClass(t.state)"></span>
+      <span class="shrink-0 rounded border border-[#2a2a24] px-1.5 text-[10px] text-[#b8b4a8]">{{ t.agent }}</span>
+      <span class="shrink-0 text-emerald-300/90">{{ t.toolName }}</span>
+      <span class="min-w-0 truncate text-[#6f6c64]">{{ t.message }}</span>
+    </div>
+  } @empty {
+    <p class="text-[#6f6c64]">Sin herramientas usadas.</p>
+  }
+</div>
