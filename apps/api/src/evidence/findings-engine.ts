@@ -352,10 +352,14 @@ const rules: Rule[] = [
   (obs) => {
     const patterns = obs.get('identify_architecture_patterns');
     if (!patterns) return [];
-    const data = dataOf(patterns) as { patterns?: string[] } | undefined;
-    const list = (data?.patterns ?? []).filter((p) => p && p !== 'No determinado');
+    const data = dataOf(patterns) as {
+      patterns?: string[]; confirmed?: string[]; inferred?: string[]; classification?: string;
+    };
+    const confirmed = (data?.confirmed ?? []).filter((p) => p && p !== 'No determinado');
+    const inferred = (data?.inferred ?? []).filter((p) => p && p !== 'No determinado');
+    const all = [...confirmed, ...inferred];
 
-    if (list.length === 0) {
+    if (all.length === 0) {
       return [
         insufficient(
           'architecture-pattern-undetermined',
@@ -370,21 +374,41 @@ const rules: Rule[] = [
       ];
     }
 
-    return [
-      {
+    const findings: ArchitectureFinding[] = [];
+
+    if (confirmed.length > 0) {
+      findings.push({
+        id: 'architecture-pattern-confirmed',
+        title: `Patrón confirmado: ${confirmed.join(', ')}`,
+        category: 'arquitectura',
+        kind: 'fact',
+        status: 'confirmed',
+        severity: 'informational',
+        description: `El analizador confirmó los patrones con la estructura de carpetas y el grafo de imports: ${confirmed.join(', ')}.`,
+        evidence: evidenceFrom(patterns, `confirmados=${confirmed.join(', ')}`),
+        known: confirmed,
+        unknown: ['Si el equipo sigue estos patrones de forma intencional y consistente'],
+        confidence: CONFIDENCE.fact,
+      });
+    }
+
+    if (inferred.length > 0) {
+      findings.push({
         id: 'architecture-pattern-inferred',
-        title: `Patrón inferido: ${list.join(', ')}`,
+        title: `Patrón inferido: ${inferred.join(', ')}`,
         category: 'arquitectura',
         kind: 'inference',
         status: 'potential',
         severity: 'informational',
-        description: `El analizador asocia la estructura con: ${list.join(', ')}. Es una inferencia, no una confirmación.`,
-        evidence: evidenceFrom(patterns, `patrones=${list.join(', ')}`),
-        known: list,
+        description: `El analizador asocia la estructura con: ${inferred.join(', ')}. Es una inferencia, no una confirmación.`,
+        evidence: evidenceFrom(patterns, `inferidos=${inferred.join(', ')}`),
+        known: inferred,
         unknown: ['Si el equipo sigue este patrón de forma intencional'],
         confidence: CONFIDENCE.inference,
-      },
-    ];
+      });
+    }
+
+    return findings;
   },
 
   // Volumen: se informa, nunca se convierte en riesgo

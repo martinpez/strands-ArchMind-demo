@@ -91,7 +91,12 @@ describe('Evidence & Findings Engine', () => {
 
   it('marca un patrón reconocido como inferencia potencial con confianza 0.5', () => {
     const { findings } = buildFindings(
-      [obs('identify_architecture_patterns', { patterns: ['Monolito modular'] })],
+      [obs('identify_architecture_patterns', {
+        patterns: ['Monolito modular'],
+        confirmed: [],
+        inferred: ['Monolito modular'],
+        classification: 'inferred' as const,
+      })],
       []
     );
 
@@ -110,6 +115,55 @@ describe('Evidence & Findings Engine', () => {
     const finding = byId(findings, 'databases-not-detected');
     expect(finding?.status).toBe('insufficient_data');
     expect(finding?.description).toContain('no prueba que el proyecto no use una');
+  });
+
+  it('confirma los patrones arquitectónicos confirmados y trata los inferidos como potenciales', () => {
+    const envelope = {
+      patterns: ['Capas MVC (presentación → servicios → datos)', 'Hexagonal (Puertos y Adaptadores)'],
+      confirmed: ['Capas MVC (presentación → servicios → datos)', 'Hexagonal (Puertos y Adaptadores)'],
+      inferred: [],
+      evidence: [],
+      classification: 'confirmed' as const,
+    };
+    const { findings } = buildFindings([obs('identify_architecture_patterns', envelope)], []);
+    const confirmed = byId(findings, 'architecture-pattern-confirmed');
+    const inferred = byId(findings, 'architecture-pattern-inferred');
+
+    expect(confirmed?.status).toBe('confirmed');
+    expect(confirmed?.kind).toBe('fact');
+    expect(confirmed?.confidence).toBe(0.9);
+    expect(confirmed?.known).toEqual(['Capas MVC (presentación → servicios → datos)', 'Hexagonal (Puertos y Adaptadores)']);
+    expect(inferred).toBeUndefined();
+  });
+
+  it('trata los patrones inferidos como potenciales con confianza 0.5', () => {
+    const envelope = {
+      patterns: ['Monolito modular'],
+      confirmed: [],
+      inferred: ['Monolito modular'],
+      evidence: [],
+      classification: 'inferred' as const,
+    };
+    const { findings } = buildFindings([obs('identify_architecture_patterns', envelope)], []);
+    const inferred = byId(findings, 'architecture-pattern-inferred');
+
+    expect(inferred?.status).toBe('potential');
+    expect(inferred?.kind).toBe('inference');
+    expect(inferred?.confidence).toBe(0.5);
+    expect(byId(findings, 'architecture-pattern-confirmed')).toBeUndefined();
+  });
+
+  it('mantiene ambos hallazgos cuando hay confirmados e inferidos', () => {
+    const envelope = {
+      patterns: ['Capas MVC (presentación → servicios → datos)', 'Monolito modular'],
+      confirmed: ['Capas MVC (presentación → servicios → datos)'],
+      inferred: ['Monolito modular'],
+      evidence: [],
+      classification: 'mixed' as const,
+    };
+    const { findings } = buildFindings([obs('identify_architecture_patterns', envelope)], []);
+    expect(byId(findings, 'architecture-pattern-confirmed')?.status).toBe('confirmed');
+    expect(byId(findings, 'architecture-pattern-inferred')?.status).toBe('potential');
   });
 
   it('formatea los hallazgos con estado, evidencia y lo que no se sabe para el Supervisor', () => {

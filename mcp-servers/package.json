@@ -1,0 +1,21 @@
+{
+  "name": "archmind-mcp-servers",
+  "version": "1.0.0",
+  "description": "Servidores MCP STDIO de ArchMind AI",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc --build tsconfig.json",
+    "start:code-analysis": "tsx code-analysis/server.ts",
+    "start:project-scanner": "tsx project-scanner/server.ts",
+    "start:aws-pricing": "tsx aws-pricing/server.ts"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

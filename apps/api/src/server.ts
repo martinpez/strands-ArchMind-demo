@@ -9,6 +9,7 @@ import awsPricingRouter from './routes/aws-pricing';
 import historyRouter from './routes/history';
 import mcpStatusRouter from './routes/mcp-status';
 import chatRouter from './routes/chat';
+import memoryRouter from './routes/memory';
 import { checkProjectPath } from './security/project-paths';
 import { analyzeDependencies, detectCircularDependencies, analyzeModuleStructure, identifyPatterns, calculateMetrics, walkProject } from './analysis/analyzers';
 
@@ -513,6 +514,7 @@ app.use('/api/aws-pricing', awsPricingRouter);
 app.use('/api', historyRouter);
 app.use('/api/mcp', mcpStatusRouter);
 app.use('/api', chatRouter);
+app.use('/api', memoryRouter);
 
 app.listen(PORT, () => {
   console.log(`🚀 Backend en http://localhost:${PORT}`);

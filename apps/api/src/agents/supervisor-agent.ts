@@ -35,13 +35,18 @@ export class SupervisorAgent {
   private orchestrator: AgentOrchestrator;
   private onEvent?: (event: AgentEvent) => void;
 
-  constructor(llm: LLMProvider, memory?: ShortTermMemory, onEvent?: (event: AgentEvent) => void) {
+  constructor(
+    llm: LLMProvider,
+    memory?: ShortTermMemory,
+    onEvent?: (event: AgentEvent) => void,
+    defaultRules: string[] = []
+  ) {
     this.onEvent = onEvent;
     // Cada agente especialista tiene su propia memoria y reporta sus eventos con su nombre
     this.discovery = new DiscoveryAgent(llm, undefined, onEvent);
     this.architecture = new ArchitectureAgent(llm, undefined, onEvent);
     this.quality = new QualityAgent(llm, undefined, onEvent);
-    this.cloudAdvisor = new CloudAdvisorAgent(llm, undefined, onEvent);
+    this.cloudAdvisor = new CloudAdvisorAgent(llm, undefined, onEvent, defaultRules);
 
     this.orchestrator = new AgentOrchestrator({
       llm,
@@ -64,7 +69,7 @@ export class SupervisorAgent {
     });
   }
 
-  async run(projectPath: string): Promise<DiagnosisResult> {
+  async run(projectPath: string, activeRules?: string[]): Promise<DiagnosisResult> {
     // Un contexto por análisis: Discovery ejecuta las herramientas y los demás las reutilizan
     const context = new SharedAnalysisContext(projectPath);
 
@@ -81,7 +86,8 @@ export class SupervisorAgent {
     const cloudAdvisor = await this.cloudAdvisor.run(
       projectPath,
       context,
-      `=== INVENTARIO (Discovery) ===\n${discovery}\n\n=== ARQUITECTURA ===\n${architecture}`
+      `=== INVENTARIO (Discovery) ===\n${discovery}\n\n=== ARQUITECTURA ===\n${architecture}`,
+      activeRules
     );
 
     const evidence = buildFindings(context.getObservations(), context.getFailures());

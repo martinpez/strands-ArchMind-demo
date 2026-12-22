@@ -8,7 +8,7 @@ import {
   compareDeploymentOptions,
   UNIT_PRICES,
   type PricingInputs,
-} from '../../../packages/pricing-engine';
+} from '../../packages/pricing-engine';
 
 const server = new Server(
   {

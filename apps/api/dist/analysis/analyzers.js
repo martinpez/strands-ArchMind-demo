@@ -290,9 +290,48 @@ function describeModule(root, name) {
     };
 }
 /* ==================== Patrones ==================== */
+/** Capa MVC de un segmento de ruta. Los nombres se comparan sin distinguir mayúsculas. */
+const MVC_LAYERS = [
+    { layer: 'presentación', pattern: /^(controllers?|routes?|routers?|endpoints?|api)$/i },
+    { layer: 'servicios', pattern: /^services?$/i },
+    { layer: 'datos', pattern: /^(models?|entities|entity|repositor(y|ies))$/i },
+];
+const HEX_LAYERS = [
+    { layer: 'dominio', pattern: /^(domain|core)$/i },
+    { layer: 'adaptadores', pattern: /^(adapters?|infrastructure|infra)$/i },
+];
+/** Capa de un archivo: la carpeta más cercana al archivo que coincida con alguna de las capas. */
+function layerOf(root, file, layers) {
+    const segments = path_1.default.relative(root, file).split(path_1.default.sep).slice(0, -1).reverse();
+    for (const segment of segments) {
+        const match = layers.find((l) => l.pattern.test(segment));
+        if (match)
+            return match.layer;
+    }
+    return undefined;
+}
+/** Cuenta las aristas entre dos capas en ambos sentidos a partir del grafo de imports. */
+function layerEdges(root, index, layers) {
+    const counts = new Map();
+    for (const [source, targets] of index.entries()) {
+        const from = layerOf(root, source, layers);
+        if (!from)
+            continue;
+        for (const target of targets) {
+            const to = layerOf(root, target, layers);
+            if (!to || to === from)
+                continue;
+            const key = `${from}→${to}`;
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+    }
+    return counts;
+}
 function identifyPatterns(root) {
     const { files, excludedDirs } = walkProject(root);
-    const patterns = [];
+    const { index } = analyzeDependencyIndex(root);
+    const confirmed = [];
+    const inferred = [];
     const evidence = [];
     let lower = [];
     try {
@@ -303,28 +342,58 @@ function identifyPatterns(root) {
     catch {
         /* raíz no legible */
     }
+    // Capas MVC: confirmada si las tres capas tienen imports y ninguno va en sentido contrario
+    const mvc = layerEdges(root, index, MVC_LAYERS);
+    const mvcReverse = [...mvc.keys()].filter((k) => {
+        const [from, to] = k.split('→');
+        const order = ['presentación', 'servicios', 'datos'];
+        return order.indexOf(from) > order.indexOf(to);
+    });
+    if (mvc.size > 0 && mvcReverse.length === 0) {
+        confirmed.push('Capas MVC (presentación → servicios → datos)');
+        evidence.push(`Imports entre capas en un solo sentido: ${[...mvc.entries()].map(([k, v]) => `${k} (${v})`).join(', ')}`);
+    }
+    // Hexagonal: los adaptadores dependen del dominio y el dominio no depende de los adaptadores
+    const hex = layerEdges(root, index, HEX_LAYERS);
+    if ((hex.get('adaptadores→dominio') ?? 0) > 0 && !hex.has('dominio→adaptadores')) {
+        confirmed.push('Hexagonal (Puertos y Adaptadores)');
+        evidence.push(`Adaptadores importan del dominio (${hex.get('adaptadores→dominio')}) y el dominio no importa de los adaptadores`);
+    }
+    // Microservicios: varias unidades desplegables independientes
+    const deployable = new Set();
+    for (const file of files) {
+        const name = path_1.default.basename(file.path);
+        if (name === 'Dockerfile' || name === 'pom.xml' || name === 'package.json' || name.endsWith('.csproj')) {
+            const unit = path_1.default.relative(root, path_1.default.dirname(file.path)).split(path_1.default.sep)[0] || '(raíz)';
+            if (unit !== '(raíz)')
+                deployable.add(unit);
+        }
+    }
+    if (deployable.size >= 2) {
+        confirmed.push('Microservicios');
+        evidence.push(`${deployable.size} unidades desplegables con manifiesto propio: ${[...deployable].join(', ')}`);
+    }
+    // Inferidos desde nombres de carpetas: no hay comprobación contra el código
     if (lower.some((n) => n.includes('front') || n.includes('ui')) && lower.some((n) => n.includes('api') || n.includes('backend'))) {
-        patterns.push('Capas (frontend + backend)');
-        evidence.push('Carpetas separadas para presentación y aplicación');
+        inferred.push('Capas (frontend + backend)');
+        evidence.push('Carpetas separadas para presentación y aplicación (por nombre)');
     }
     if (lower.some((n) => n.includes('module') || n.includes('modulo'))) {
-        patterns.push('Monolito modular');
-        evidence.push('Carpetas con nombre de módulo detectadas');
+        inferred.push('Monolito modular');
+        evidence.push('Carpetas con nombre de módulo detectadas (por nombre)');
     }
-    const serviceCount = lower.filter((n) => n.includes('service') || n.includes('servicio')).length;
-    if (serviceCount >= 2) {
-        patterns.push('Microservicios');
-        evidence.push(`${serviceCount} carpetas de servicio detectadas`);
-    }
-    if (lower.some((n) => n.includes('domain')) && lower.some((n) => n.includes('adapter'))) {
-        patterns.push('Hexagonal (Puertos y Adaptadores)');
-        evidence.push('Carpetas domain y adapter detectadas');
-    }
+    const patterns = [...confirmed, ...inferred];
     if (patterns.length === 0) {
         patterns.push('No determinado');
         evidence.push('Estructura no coincide con patrones conocidos');
     }
-    return envelope({ patterns, evidence, classification: 'inferred' }, files, files.length, [], excludedDirs, ['Patrones inferidos a partir de nombres de carpetas, no del contenido del código.']);
+    const classification = confirmed.length > 0 && inferred.length > 0
+        ? 'mixed'
+        : confirmed.length > 0 ? 'confirmed' : 'inferred';
+    return envelope({ patterns, confirmed, inferred, evidence, classification }, files, files.length, [], excludedDirs, [
+        'Los patrones confirmados se comprueban con el grafo de imports y la estructura de carpetas.',
+        'Los patrones inferidos solo se basan en nombres de carpetas, no en el contenido del código.',
+    ]);
 }
 /**
  * Cuenta líneas por tipo. Detección por línea y aproximada:

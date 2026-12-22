@@ -13,6 +13,7 @@ const aws_pricing_1 = __importDefault(require("./routes/aws-pricing"));
 const history_1 = __importDefault(require("./routes/history"));
 const mcp_status_1 = __importDefault(require("./routes/mcp-status"));
 const chat_1 = __importDefault(require("./routes/chat"));
+const memory_1 = __importDefault(require("./routes/memory"));
 const project_paths_1 = require("./security/project-paths");
 const analyzers_1 = require("./analysis/analyzers");
 const app = (0, express_1.default)();
@@ -495,6 +496,7 @@ app.use('/api/aws-pricing', aws_pricing_1.default);
 app.use('/api', history_1.default);
 app.use('/api/mcp', mcp_status_1.default);
 app.use('/api', chat_1.default);
+app.use('/api', memory_1.default);
 app.listen(PORT, () => {
     console.log(`🚀 Backend en http://localhost:${PORT}`);
 });

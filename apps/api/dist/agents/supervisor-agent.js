@@ -19,13 +19,13 @@ class SupervisorAgent {
     cloudAdvisor;
     orchestrator;
     onEvent;
-    constructor(llm, memory, onEvent) {
+    constructor(llm, memory, onEvent, defaultRules = []) {
         this.onEvent = onEvent;
         // Cada agente especialista tiene su propia memoria y reporta sus eventos con su nombre
         this.discovery = new discovery_agent_1.DiscoveryAgent(llm, undefined, onEvent);
         this.architecture = new architecture_agent_1.ArchitectureAgent(llm, undefined, onEvent);
         this.quality = new quality_agent_1.QualityAgent(llm, undefined, onEvent);
-        this.cloudAdvisor = new cloud_advisor_agent_1.CloudAdvisorAgent(llm, undefined, onEvent);
+        this.cloudAdvisor = new cloud_advisor_agent_1.CloudAdvisorAgent(llm, undefined, onEvent, defaultRules);
         this.orchestrator = new orchestrator_1.AgentOrchestrator({
             llm,
             memory,
@@ -43,7 +43,7 @@ class SupervisorAgent {
             message: `fase ${index}/${TOTAL_STAGES}: ${label}`,
         });
     }
-    async run(projectPath) {
+    async run(projectPath, activeRules) {
         // Un contexto por análisis: Discovery ejecuta las herramientas y los demás las reutilizan
         const context = new analysis_context_1.SharedAnalysisContext(projectPath);
         this.stage(1, 'descubrimiento');
@@ -53,7 +53,7 @@ class SupervisorAgent {
         this.stage(3, 'calidad');
         const quality = await this.quality.run(projectPath, context, discovery);
         this.stage(4, 'cloud advisor');
-        const cloudAdvisor = await this.cloudAdvisor.run(projectPath, context, `=== INVENTARIO (Discovery) ===\n${discovery}\n\n=== ARQUITECTURA ===\n${architecture}`);
+        const cloudAdvisor = await this.cloudAdvisor.run(projectPath, context, `=== INVENTARIO (Discovery) ===\n${discovery}\n\n=== ARQUITECTURA ===\n${architecture}`, activeRules);
         const evidence = (0, findings_engine_1.buildFindings)(context.getObservations(), context.getFailures());
         this.stage(5, 'informe final');
         const body = await this.orchestrator.run(`Consolida el siguiente diagnóstico arquitectónico en un informe final único.\n\n${(0, report_structure_1.reportStructureInstructions)()}\n\n=== HALLAZGOS VERIFICADOS ===\n${(0, findings_engine_1.formatFindingsForPrompt)(evidence.findings)}\n\n=== DESCUBRIMIENTO ===\n${discovery}\n\n=== ARQUITECTURA ===\n${architecture}\n\n=== CALIDAD ===\n${quality}\n\n=== CLOUD ADVISOR ===\n${cloudAdvisor}`, projectPath);

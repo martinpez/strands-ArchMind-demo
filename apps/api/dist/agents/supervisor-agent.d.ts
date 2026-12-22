@@ -23,7 +23,7 @@ export declare class SupervisorAgent {
     private cloudAdvisor;
     private orchestrator;
     private onEvent?;
-    constructor(llm: LLMProvider, memory?: ShortTermMemory, onEvent?: (event: AgentEvent) => void);
+    constructor(llm: LLMProvider, memory?: ShortTermMemory, onEvent?: (event: AgentEvent) => void, defaultRules?: string[]);
     private stage;
-    run(projectPath: string): Promise<DiagnosisResult>;
+    run(projectPath: string, activeRules?: string[]): Promise<DiagnosisResult>;
 }

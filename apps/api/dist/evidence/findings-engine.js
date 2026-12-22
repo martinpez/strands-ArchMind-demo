@@ -243,27 +243,46 @@ const rules = [
         if (!patterns)
             return [];
         const data = dataOf(patterns);
-        const list = (data?.patterns ?? []).filter((p) => p && p !== 'No determinado');
-        if (list.length === 0) {
+        const confirmed = (data?.confirmed ?? []).filter((p) => p && p !== 'No determinado');
+        const inferred = (data?.inferred ?? []).filter((p) => p && p !== 'No determinado');
+        const all = [...confirmed, ...inferred];
+        if (all.length === 0) {
             return [
                 insufficient('architecture-pattern-undetermined', 'Patrón arquitectónico no determinado', 'arquitectura', 'La estructura del proyecto no coincide con los patrones que el analizador reconoce.', patterns, ['El analizador no reconoció un patrón'], ['El patrón real del proyecto', 'Si el proyecto sigue una convención no reconocida por el analizador'], 'Documentar la arquitectura intencionada del proyecto para contrastarla con la observada.'),
             ];
         }
-        return [
-            {
+        const findings = [];
+        if (confirmed.length > 0) {
+            findings.push({
+                id: 'architecture-pattern-confirmed',
+                title: `Patrón confirmado: ${confirmed.join(', ')}`,
+                category: 'arquitectura',
+                kind: 'fact',
+                status: 'confirmed',
+                severity: 'informational',
+                description: `El analizador confirmó los patrones con la estructura de carpetas y el grafo de imports: ${confirmed.join(', ')}.`,
+                evidence: evidenceFrom(patterns, `confirmados=${confirmed.join(', ')}`),
+                known: confirmed,
+                unknown: ['Si el equipo sigue estos patrones de forma intencional y consistente'],
+                confidence: CONFIDENCE.fact,
+            });
+        }
+        if (inferred.length > 0) {
+            findings.push({
                 id: 'architecture-pattern-inferred',
-                title: `Patrón inferido: ${list.join(', ')}`,
+                title: `Patrón inferido: ${inferred.join(', ')}`,
                 category: 'arquitectura',
                 kind: 'inference',
                 status: 'potential',
                 severity: 'informational',
-                description: `El analizador asocia la estructura con: ${list.join(', ')}. Es una inferencia, no una confirmación.`,
-                evidence: evidenceFrom(patterns, `patrones=${list.join(', ')}`),
-                known: list,
+                description: `El analizador asocia la estructura con: ${inferred.join(', ')}. Es una inferencia, no una confirmación.`,
+                evidence: evidenceFrom(patterns, `inferidos=${inferred.join(', ')}`),
+                known: inferred,
                 unknown: ['Si el equipo sigue este patrón de forma intencional'],
                 confidence: CONFIDENCE.inference,
-            },
-        ];
+            });
+        }
+        return findings;
     },
     // Volumen: se informa, nunca se convierte en riesgo
     (obs) => {

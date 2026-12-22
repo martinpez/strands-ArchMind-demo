@@ -99,8 +99,10 @@ describe('identifyPatterns', () => {
     const result = identifyPatterns(root);
 
     expect(result.data.patterns).toEqual(['No determinado']);
+    expect(result.data.confirmed).toEqual([]);
+    expect(result.data.inferred).toEqual([]);
     expect(result.data.classification).toBe('inferred');
-    expect(result.limitations.join(' ')).toContain('no del contenido del código');
+    expect(result.limitations.join(' ')).toContain('no en el contenido del código');
   });
 });
 
@@ -269,3 +271,67 @@ describe('analyzeDependencies por lenguaje (9.2)', () => {
     });
   });
 });
+
+describe('identifyPatterns confirmados vs inferidos', () => {
+  const write = (base: string, rel: string, content: string) => {
+    const full = path.join(base, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content);
+  };
+  const withProject = (fn: (dir: string) => void) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archmind-patterns-'));
+    try {
+      fn(dir);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('confirma MVC cuando hay imports entre capas en un solo sentido', () => {
+    withProject((dir) => {
+      write(dir, 'controllers/user.ts', "import { UserService } from '../services/user.service';");
+      write(dir, 'services/user.service.ts', "export const UserService = {};");
+      write(dir, 'models/user.ts', "export const User = {};");
+
+      const result = identifyPatterns(dir);
+
+      expect(result.data.confirmed).toContain('Capas MVC (presentación → servicios → datos)');
+      expect(result.data.classification).toBe('confirmed');
+    });
+  });
+
+  it('no confirma MVC si hay un import en sentido contrario', () => {
+    withProject((dir) => {
+      write(dir, 'controllers/user.ts', "import { UserService } from '../services/user.service';");
+      write(dir, 'services/user.service.ts', "import { UserController } from '../controllers/user';");
+
+      const result = identifyPatterns(dir);
+
+      expect(result.data.confirmed).not.toContain('Capas MVC (presentación → servicios → datos)');
+      expect(result.data.inferred).toEqual([]);
+    });
+  });
+
+  it('confirma Hexagonal cuando los adaptadores importan del dominio y no al revés', () => {
+    withProject((dir) => {
+      write(dir, 'domain/order.ts', "export class Order {}");
+      write(dir, 'adapters/order-adapter.ts', "import { Order } from '../domain/order';");
+
+      const result = identifyPatterns(dir);
+
+      expect(result.data.confirmed).toContain('Hexagonal (Puertos y Adaptadores)');
+    });
+  });
+
+  it('infiere patrones desde nombres de carpetas sin comprobación de código', () => {
+    withProject((dir) => {
+      write(dir, 'ui/main.ts', "import {} from './ui';");
+      write(dir, 'api/index.ts', "import {} from './api';");
+
+      const result = identifyPatterns(dir);
+
+      expect(result.data.inferred).toContain('Capas (frontend + backend)');
+    });
+  });
+});
+

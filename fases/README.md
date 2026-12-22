@@ -19,14 +19,14 @@ Cada fase tiene:
 | E5 | AWS Cost Advisor | Comparar alternativas y estimaciones de costo | completado |
 | E6 | Chatbot / Informe | Mostrar resultados y exportar informe | completado |
 | E7 | Evidencia y consolidación | Hallazgos verificables, contexto compartido, prompts con reglas, herramientas con cobertura e informe único | completado |
-| E8 | Chat de orquestación y memoria | Chat único sin pestañas, memoria de conversación, reglas y recomendaciones por proyecto | en curso |
-| E9 | Cierre de seguimiento | Path traversal, cobertura Java/Python/.NET, servidor MCP del escáner y decisiones pendientes de E1 a E3 y E7 | en curso |
+| E8 | Chat de orquestación y memoria | Chat único sin pestañas, memoria de conversación, reglas y recomendaciones por proyecto | en curso (8.1-8.4, 8.6-8.8 implementados; 8.5 parcial; 8.2 pendiente navegador) |
+| E9 | Cierre de seguimiento | Path traversal, cobertura Java/Python/.NET, servidor MCP del escáner y decisiones pendientes de E1 a E3 y E7 | completado |
 
 > 🎉 **MVP completado**: todas las fases E1–E6 entregadas.
 >
 > 🔧 **E7 completada**: mejora de calidad del diagnóstico (línea base, hallazgos verificables, reglas por agente, cobertura y informe único). Ver `E7-evidencia-y-consolidacion.md`.
 >
-> 💬 **E8 en curso**: chat único y detección de intención hechos; falta memoria por proyecto (8.3 a 8.8). Ver `E8-chat-orquestacion-y-memoria.md`.
+> 💬 **E8 en curso**: chat único, detección de intención, memoria por proyecto (proyectos, reglas, recomendaciones, consultas) implementados y verificados por API. 8.5 parcial (falta flujo de confirmación de inferencia). 8.2 pendiente de verificación en navegador. Ver `E8-chat-orquestacion-y-memoria.md`.
 
 > **Regla de oro:** No empezar a programar los agentes hasta definir el modelo de datos y el contrato del Project Scanner MCP (ver E1).
 
@@ -53,6 +53,13 @@ Cada fase tiene:
 - `GET /api/history/:id` — Análisis por ID
 - `POST /api/history/save` — Guardar análisis en historial
 - `GET /api/export/markdown/:id` — Exportar informe en markdown
+- `GET /api/projects` — Listar proyectos con reglas activas
+- `GET /api/projects/:id/rules` — Reglas de un proyecto
+- `POST /api/projects/:id/rules` — Agregar regla a un proyecto
+- `PATCH /api/projects/:id/rules/:ruleId` — Activar/desactivar regla
+- `DELETE /api/projects/:id/rules/:ruleId` — Borrar regla
+- `PUT /api/projects/:id` — Renombrar proyecto
+- `GET /api/memory/query` — Consultas de memoria (por fecha, proyecto, reglas)
 
 ## Cómo ejecutar
 

@@ -53,8 +53,10 @@ export declare function analyzeModuleStructure(root: string): Envelope<{
 }>;
 export declare function identifyPatterns(root: string): Envelope<{
     patterns: string[];
+    confirmed: string[];
+    inferred: string[];
     evidence: string[];
-    classification: 'inferred';
+    classification: 'confirmed' | 'inferred' | 'mixed';
 }>;
 interface LineCount {
     total: number;

@@ -4,6 +4,7 @@ import { createLLMProvider } from '../agents/llm-provider';
 import { ShortTermMemory } from '../agents/memory';
 import { AgentEvent } from '../agents/orchestrator';
 import { historyService } from '../services/history.service';
+import { memoryService } from '../services/memory.service';
 import { checkProjectPath } from '../security/project-paths';
 
 const router = express.Router();
@@ -31,13 +32,35 @@ export async function fetchScanMetadata(projectPath: string): Promise<ScanMetada
   }
 }
 
+/** Extrae las recomendaciones de la sección 8 (Recomendación final) del informe unificado. */
+function extractRecommendations(finalReport: string): string[] {
+  const start = finalReport.search(/^##\s*8\./m);
+  if (start < 0) return [];
+  const rest = finalReport.slice(start);
+  const end = rest.search(/^##\s*9\./m);
+  const section = end < 0 ? rest : rest.slice(0, end);
+  return section
+    .split('\n')
+    .map((l) => l.replace(/^[-*•]\s*/, '').replace(/^\d+\.\s*/, '').trim())
+    .filter((l) => l.length > 0 && !l.startsWith('##') && !l.startsWith('**Arquitectura') && !l.startsWith('**Despliegue'));
+}
+
 export function saveToHistory(
   projectPath: string,
   metadata: ScanMetadata | null,
   result: DiagnosisResult
 ): number | undefined {
   if (!metadata) return undefined;
-  return historyService.saveAnalysis({
+
+  // Registrar o actualizar el proyecto (E8 · 8.3)
+  const project = memoryService.upsertProject({
+    name: metadata.name ?? '',
+    projectPath,
+    displayName: undefined,
+  });
+
+  // Guardar el análisis en el historial general
+  const analysisId = historyService.saveAnalysis({
     projectPath,
     projectName: metadata.name ?? '',
     languages: metadata.languages ?? [],
@@ -46,6 +69,18 @@ export function saveToHistory(
     infrastructure: metadata.infrastructure ?? [],
     diagnosisJson: JSON.stringify(result),
   });
+
+  // Guardar las recomendaciones del informe vinculadas al proyecto (E8 · 8.6)
+  const recommendations = extractRecommendations(result.finalReport ?? '');
+  for (const text of recommendations) {
+    memoryService.addRecommendation({
+      projectId: project.id,
+      recommendationText: text,
+      diagnosisId: analysisId,
+    });
+  }
+
+  return analysisId;
 }
 
 router.post('/diagnosis', async (req, res) => {

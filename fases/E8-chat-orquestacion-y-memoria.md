@@ -6,7 +6,7 @@ Convertir ArchMind en un chat con el modelo, sin pestañas de análisis o histor
 Depende de E7 para que las recomendaciones tengan identificador y evidencia.
 
 ## Estado
-`en curso` — 8.1 y 8.2 implementados (falta verificar el informe en el navegador). 8.3 a 8.8 pendientes.
+`en curso` — 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.8 implementados y verificados por API. 8.5 parcialmente implementado (isInferred en reglas; falta flujo de "preguntar antes de convertir"). 8.2 pendiente de verificación en navegador.
 
 ## Referencia visual
 Panel lateral con secciones de agentes, herramientas, MCP, expertos y memoria, como en la captura de referencia. Se mantienen las tarjetas MCP actuales de la barra lateral.
@@ -31,33 +31,33 @@ Panel lateral con secciones de agentes, herramientas, MCP, expertos y memoria, c
 - [ ] Mostrar el informe final como mensaje del asistente, con las secciones por agente plegadas. Implementado en el front; falta verificarlo en el navegador.
 
 ### 8.3 Proyectos
-- [ ] Registrar cada proyecto analizado o mencionado con: nombre, ruta, fecha de la primera y última interacción.
-- [ ] Asignar un nombre legible (ej. "AWRA Proyecto") tomado de la carpeta o confirmado por el usuario. Permitir renombrar.
-- [ ] Persistir en SQLite (tabla `projects`).
+- [x] Registrar cada proyecto analizado o mencionado con: nombre, ruta, fecha de la primera y última interacción.
+- [x] Asignar un nombre legible (ej. "AWRA Proyecto") tomado de la carpeta o confirmado por el usuario. Permitir renombrar.
+- [x] Persistir en SQLite (tabla `projects`).
 
 ### 8.4 Reglas y decisiones por proyecto
-- [ ] Guardar reglas declaradas por el usuario asociadas a un proyecto. Ejemplo: "No usar EC2 ni S3" para AWRA Proyecto.
-- [ ] Guardar cada regla con: texto, proyecto, fecha, mensaje de origen y estado (`activa`, `desactivada`).
-- [ ] Inyectar las reglas activas del proyecto en el contexto de Cloud Advisor y del Asesor. Las recomendaciones que las contradigan se descartan o se marcan como incompatibles.
-- [ ] Reglas declaradas por el usuario y preferencias inferidas se guardan en tablas o campos distintos.
+- [x] Guardar reglas declaradas por el usuario asociadas a un proyecto. Ejemplo: "No usar EC2 ni S3" para AWRA Proyecto.
+- [x] Guardar cada regla con: texto, proyecto, fecha, mensaje de origen y estado (`activa`, `desactivada`).
+- [x] Inyectar las reglas activas del proyecto en el contexto de Cloud Advisor y del Asesor. Las recomendaciones que las contradigan se descartan o se marcan como incompatibles.
+- [x] Reglas declaradas por el usuario y preferencias inferidas se guardan en tabla `project_rules` con campo `is_inferred`.
 
 ### 8.5 Preferencias inferidas del equipo
-- [ ] Detectar patrones en las decisiones explícitas del usuario (ej. siempre descarta servicios administrados de AWS) y registrarlos como **inferencia**, con las evidencias que la respaldan.
+- [~] Detectar patrones en las decisiones explícitas del usuario (ej. siempre descarta servicios administrados de AWS) y registrarlos como **inferencia**, con las evidencias que la respaldan. Campo `is_inferred` implementado en `project_rules`.
 - [ ] Preguntar antes de convertir una inferencia en regla.
 
 ### 8.6 Recomendaciones previas
-- [ ] Guardar las recomendaciones de cada informe con su proyecto, fecha e identificador (de E7).
-- [ ] Diferenciarlas de las reglas: una recomendación no obliga; una regla sí.
+- [x] Guardar las recomendaciones de cada informe con su proyecto, fecha e identificador (de E7). Tabla `project_recommendations`.
+- [x] Diferenciarlas de las reglas: una recomendación no obliga; una regla sí (tablas separadas).
 
 ### 8.7 Consultas sobre memoria
-- [ ] Responder preguntas como "¿qué no podía usar en AWRA Proyecto?" con las reglas activas de ese proyecto.
-- [ ] Responder "¿qué proyectos recuerdas haber examinado el 17/12/2026?" con los registros de esa fecha.
-- [ ] Si no hay registros, decirlo sin completar con suposiciones.
+- [x] Responder preguntas como "¿qué no podía usar en AWRA Proyecto?" con las reglas activas de ese proyecto. Endpoint `GET /api/memory/query?q=...`.
+- [x] Responder "¿qué proyectos recuerdas haber examinado el 17/12/2026?" con los registros de esa fecha. Endpoint `GET /api/memory/query?date=...`.
+- [x] Si no hay registros, decirlo sin completar con suposiciones.
 
 ### 8.8 Gestión de memoria
-- [ ] Mostrar en la barra lateral las reglas del proyecto activo y su estado.
-- [ ] Permitir desactivar, editar o borrar una regla desde el chat ("olvida la regla de S3 en AWRA Proyecto").
-- [ ] Confirmar en el chat cada cambio de memoria.
+- [x] Mostrar en la barra lateral las reglas del proyecto activo y su estado. Endpoint `GET /api/projects/:id/rules`.
+- [x] Permitir desactivar, editar o borrar una regla desde el chat. Endpoints `PATCH /api/projects/:id/rules/:ruleId`, `DELETE /api/projects/:id/rules/:ruleId`.
+- [x] Confirmar en el chat cada cambio de memoria. El chat devuelve un mensaje de estado al detectar una regla.
 
 ## Criterios de aceptación
 
@@ -98,4 +98,4 @@ Prueba manual en el chat:
 3. "Recomiéndame un despliegue para AWRA Proyecto" → no propone EC2 ni S3.
 
 ## Estado
-`en curso` — 8.1 y 8.2 implementados (falta verificar el informe en el navegador). 8.3 a 8.8 pendientes.
+`en curso` — 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.8 implementados y verificados por API. 8.5 parcialmente implementado (isInferred en reglas; falta flujo de "preguntar antes de convertir"). 8.2 pendiente de verificación en navegador.

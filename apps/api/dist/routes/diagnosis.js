@@ -10,6 +10,7 @@ const supervisor_agent_1 = require("../agents/supervisor-agent");
 const llm_provider_1 = require("../agents/llm-provider");
 const memory_1 = require("../agents/memory");
 const history_service_1 = require("../services/history.service");
+const memory_service_1 = require("../services/memory.service");
 const project_paths_1 = require("../security/project-paths");
 const router = express_1.default.Router();
 const llm = (0, llm_provider_1.createLLMProvider)();
@@ -26,10 +27,30 @@ async function fetchScanMetadata(projectPath) {
         return null;
     }
 }
+/** Extrae las recomendaciones de la sección 8 (Recomendación final) del informe unificado. */
+function extractRecommendations(finalReport) {
+    const start = finalReport.search(/^##\s*8\./m);
+    if (start < 0)
+        return [];
+    const rest = finalReport.slice(start);
+    const end = rest.search(/^##\s*9\./m);
+    const section = end < 0 ? rest : rest.slice(0, end);
+    return section
+        .split('\n')
+        .map((l) => l.replace(/^[-*•]\s*/, '').replace(/^\d+\.\s*/, '').trim())
+        .filter((l) => l.length > 0 && !l.startsWith('##') && !l.startsWith('**Arquitectura') && !l.startsWith('**Despliegue'));
+}
 function saveToHistory(projectPath, metadata, result) {
     if (!metadata)
         return undefined;
-    return history_service_1.historyService.saveAnalysis({
+    // Registrar o actualizar el proyecto (E8 · 8.3)
+    const project = memory_service_1.memoryService.upsertProject({
+        name: metadata.name ?? '',
+        projectPath,
+        displayName: undefined,
+    });
+    // Guardar el análisis en el historial general
+    const analysisId = history_service_1.historyService.saveAnalysis({
         projectPath,
         projectName: metadata.name ?? '',
         languages: metadata.languages ?? [],
@@ -38,6 +59,16 @@ function saveToHistory(projectPath, metadata, result) {
         infrastructure: metadata.infrastructure ?? [],
         diagnosisJson: JSON.stringify(result),
     });
+    // Guardar las recomendaciones del informe vinculadas al proyecto (E8 · 8.6)
+    const recommendations = extractRecommendations(result.finalReport ?? '');
+    for (const text of recommendations) {
+        memory_service_1.memoryService.addRecommendation({
+            projectId: project.id,
+            recommendationText: text,
+            diagnosisId: analysisId,
+        });
+    }
+    return analysisId;
 }
 router.post('/diagnosis', async (req, res) => {
     const { projectPath } = req.body;
